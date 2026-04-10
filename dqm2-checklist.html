@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DQM2 モンスター図鑑</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f5; color: #1a1a1a; }
+.app { padding: 16px; max-width: 900px; margin: 0 auto; }
+.header { text-align: center; padding: 20px 0 16px; }
+.header h1 { font-size: 22px; font-weight: 500; }
+.header .subtitle { font-size: 13px; color: #666; margin-top: 4px; }
+.stats-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.stat-card { background: #ebebeb; border-radius: 8px; padding: 10px 16px; flex: 1; min-width: 100px; text-align: center; }
+.stat-card .val { font-size: 22px; font-weight: 500; }
+.stat-card .lbl { font-size: 11px; color: #666; margin-top: 2px; }
+.progress-wrap { background: #ddd; border-radius: 999px; height: 8px; margin-bottom: 16px; overflow: hidden; }
+.progress-bar { height: 8px; border-radius: 999px; background: #4caf50; transition: width 0.3s; }
+.share-box { background: #ebebeb; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; border: 1px solid #ddd; }
+.share-box .share-title { font-size: 12px; color: #666; margin-bottom: 8px; }
+.share-row { display: flex; gap: 8px; align-items: center; }
+.share-url { flex: 1; font-size: 11px; font-family: monospace; color: #444; background: white; border: 1px solid #ddd; border-radius: 8px; padding: 7px 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.copy-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #bbb; background: white; color: #1a1a1a; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.copy-btn:hover { background: #f0f0f0; }
+.copy-btn.copied { background: #4caf50; color: white; border-color: #4caf50; }
+.share-hint { font-size: 11px; color: #666; margin-top: 6px; }
+.controls { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.controls input { flex: 1; min-width: 180px; padding: 7px 12px; border-radius: 8px; border: 1px solid #ccc; background: white; color: #1a1a1a; font-size: 13px; }
+.filter-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+.fbtn { padding: 5px 11px; border-radius: 999px; border: 1px solid #ccc; background: white; color: #666; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.fbtn.active { background: #1a1a1a; color: white; border-color: transparent; }
+.view-toggle { display: flex; gap: 4px; }
+.vtbtn { padding: 5px 10px; border-radius: 8px; border: 1px solid #ccc; background: white; color: #666; font-size: 12px; cursor: pointer; }
+.vtbtn.active { background: #ebebeb; color: #1a1a1a; }
+.type-section { margin-bottom: 20px; }
+.type-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: #666; }
+.type-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.type-prog { font-size: 11px; color: #666; margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.mcard { background: white; border-radius: 8px; border: 1px solid #e0e0e0; padding: 8px 10px; display: flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.15s; user-select: none; -webkit-tap-highlight-color: transparent; }
+.mcard:hover { border-color: #bbb; background: #f8f8f8; }
+.mcard:active { transform: scale(0.97); }
+.mcard.collected { background: #f5f5f5; }
+.mcard .num { font-size: 10px; color: #888; font-family: monospace; min-width: 22px; }
+.mcard .name { font-size: 12px; color: #1a1a1a; flex: 1; line-height: 1.3; }
+.mcard .check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #ccc; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 10px; }
+.mcard.collected .check { background: #4caf50; border-color: #4caf50; color: white; }
+.mcard.collected .name { color: #888; }
+.mcard .left-bar { width: 3px; height: 32px; border-radius: 2px; flex-shrink: 0; }
+.congrats { background: #f5f5f5; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 20px; border: 1px solid #ddd; }
+.congrats .big { font-size: 32px; margin-bottom: 8px; }
+.congrats p { font-size: 15px; font-weight: 500; }
+.empty { text-align: center; padding: 40px; color: #888; font-size: 14px; }
+.list-view .mcard { grid-column: 1 / -1; padding: 7px 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>DQM2 モンスター図鑑</h1>
+    <div class="subtitle" id="subtitle-txt"></div>
+  </div>
+  <div id="congrats-area"></div>
+  <div class="stats-bar" id="stats-bar"></div>
+  <div class="progress-wrap"><div class="progress-bar" id="prog-bar"></div></div>
+  <div class="share-box">
+    <div class="share-title">チェック状態を共有・引き継ぐ</div>
+    <div class="share-row">
+      <div class="share-url" id="share-url">URLを生成中…</div>
+      <button class="copy-btn" id="copy-btn" onclick="copyUrl()">URLをコピー</button>
+    </div>
+    <div class="share-hint">このURLをLINEやメモ帳でスマホに送ると、同じチェック状態で開けます</div>
+  </div>
+  <div class="controls">
+    <input type="text" id="search" placeholder="モンスター名で検索…" oninput="renderAll()">
+    <div class="filter-btns" id="filter-btns"></div>
+    <div class="view-toggle">
+      <button class="vtbtn active" id="vt-grid" onclick="setView('grid')">グリッド</button>
+      <button class="vtbtn" id="vt-list" onclick="setView('list')">リスト</button>
+    </div>
+  </div>
+  <div id="monster-area"></div>
+</div>
+
+<script>
+const SAVE_KEY = 'dqm2_v8';
+const TYPE_COLORS = {
+  'スライム系':'#2196f3','ドラゴン系':'#f44336','けもの系':'#ff9800',
+  'とり系':'#8bc34a','しょくぶつ系':'#4caf50','むし系':'#795548',
+  'あくま系':'#9c27b0','ゾンビ系':'#607d8b','ぶっしつ系':'#9e9e9e',
+  'みず系':'#00bcd4','？？？？系':'#fbc02d'
+};
+const monsterData = [
+{no:1,name:"ドラゴスライム",type:"スライム系"},{no:2,name:"ぶちスライム",type:"スライム系"},{no:3,name:"はねスライム",type:"スライム系"},{no:4,name:"スライムツリー",type:"スライム系"},{no:5,name:"スライムつむり",type:"スライム系"},{no:6,name:"スライムナイト",type:"スライム系"},{no:7,name:"バブルスライム",type:"スライム系"},{no:8,name:"ボックススライム",type:"スライム系"},{no:9,name:"パールスライム",type:"スライム系"},{no:10,name:"スライム",type:"スライム系"},{no:11,name:"ホイミスライム",type:"スライム系"},{no:12,name:"スライムファング",type:"スライム系"},{no:13,name:"ストーンスライム",type:"スライム系"},{no:14,name:"スライムボーグ",type:"スライム系"},{no:15,name:"スラッピー",type:"スライム系"},{no:16,name:"ぶちキング",type:"スライム系"},{no:17,name:"キングスライム",type:"スライム系"},{no:18,name:"メタルスライム",type:"スライム系"},{no:19,name:"はぐれメタル",type:"スライム系"},{no:20,name:"メタルキング",type:"スライム系"},{no:21,name:"ゴールデンスライム",type:"スライム系"},{no:22,name:"エンゼルスライム",type:"スライム系"},{no:23,name:"ピエロスライム",type:"スライム系"},{no:24,name:"トロピカルスライム",type:"スライム系"},{no:25,name:"グランスライム",type:"スライム系"},{no:26,name:"ワンダーエッグ",type:"スライム系"},
+{no:27,name:"ドラゴンキッズ",type:"ドラゴン系"},{no:28,name:"ガメゴン",type:"ドラゴン系"},{no:29,name:"プテラノドン",type:"ドラゴン系"},{no:30,name:"フーセンドラゴン",type:"ドラゴン系"},{no:31,name:"フェアリードラゴン",type:"ドラゴン系"},{no:32,name:"リザードマン",type:"ドラゴン系"},{no:33,name:"ポイズンリザード",type:"ドラゴン系"},{no:34,name:"ソードドラゴン",type:"ドラゴン系"},{no:35,name:"ドライゴン",type:"ドラゴン系"},{no:36,name:"ドラゴン",type:"ドラゴン系"},{no:37,name:"コドラ",type:"ドラゴン系"},{no:38,name:"ドラゴンマッド",type:"ドラゴン系"},{no:39,name:"ライバーン",type:"ドラゴン系"},{no:40,name:"おおイグアナ",type:"ドラゴン系"},{no:41,name:"リザードフライ",type:"ドラゴン系"},{no:42,name:"アンドレアル",type:"ドラゴン系"},{no:43,name:"キングコブラ",type:"ドラゴン系"},{no:44,name:"デンタザウルス",type:"ドラゴン系"},{no:45,name:"グレイトドラゴン",type:"ドラゴン系"},{no:46,name:"とさかへび",type:"ドラゴン系"},{no:47,name:"じゃりゅうせんし",type:"ドラゴン系"},{no:48,name:"バピラス",type:"ドラゴン系"},{no:49,name:"へびこうもり",type:"ドラゴン系"},{no:50,name:"ウイングスネーク",type:"ドラゴン系"},{no:51,name:"コアトル",type:"ドラゴン系"},{no:52,name:"やまたのおろち",type:"ドラゴン系"},{no:53,name:"バトルレックス",type:"ドラゴン系"},{no:54,name:"スカイドラゴン",type:"ドラゴン系"},{no:55,name:"しんりゅう",type:"ドラゴン系"},{no:56,name:"オリハルゴン",type:"ドラゴン系"},{no:57,name:"ギガントドラゴン",type:"ドラゴン系"},
+{no:58,name:"ベロゴン",type:"けもの系"},{no:59,name:"アルミラージ",type:"けもの系"},{no:60,name:"キャットフライ",type:"けもの系"},{no:61,name:"ファーラット",type:"けもの系"},{no:62,name:"ミノーン",type:"けもの系"},{no:63,name:"ストロングアニマル",type:"けもの系"},{no:64,name:"スカルガルー",type:"けもの系"},{no:65,name:"かまいたち",type:"けもの系"},{no:66,name:"ビーバーン",type:"けもの系"},{no:67,name:"アントベア",type:"けもの系"},{no:68,name:"スーパーテンツク",type:"けもの系"},{no:69,name:"アイアンタートル",type:"けもの系"},{no:70,name:"ももんじゃ",type:"けもの系"},{no:71,name:"おおきづち",type:"けもの系"},{no:72,name:"グリズリー",type:"けもの系"},{no:73,name:"イエティ",type:"けもの系"},{no:74,name:"キラースコップ",type:"けもの系"},{no:75,name:"フェアリーラット",type:"けもの系"},{no:76,name:"ユニコーン",type:"けもの系"},{no:77,name:"ゴートドン",type:"けもの系"},{no:78,name:"キラーエイプ",type:"けもの系"},{no:79,name:"パオーム",type:"けもの系"},{no:80,name:"キングレオ",type:"けもの系"},{no:81,name:"ダークホーン",type:"けもの系"},{no:82,name:"キラーパンサー",type:"けもの系"},{no:83,name:"ビックアイ",type:"けもの系"},{no:84,name:"アロードッグ",type:"けもの系"},{no:85,name:"けもののきし",type:"けもの系"},{no:86,name:"ダンビラムーチョ",type:"けもの系"},{no:87,name:"ねこまどう",type:"けもの系"},{no:88,name:"よるのていおう",type:"けもの系"},{no:89,name:"ヘルゴラゴ",type:"けもの系"},
+{no:90,name:"ピッキー",type:"とり系"},{no:91,name:"キメラ",type:"とり系"},{no:92,name:"あばれうしどり",type:"とり系"},{no:93,name:"はなカワセミ",type:"とり系"},{no:94,name:"ダックカイト",type:"とり系"},{no:95,name:"デッドペッカー",type:"とり系"},{no:96,name:"デスフラッター",type:"とり系"},{no:97,name:"ミストウイング",type:"とり系"},{no:98,name:"アクアマリンホーク",type:"とり系"},{no:99,name:"ドラキー",type:"とり系"},{no:100,name:"おおにわとり",type:"とり系"},{no:101,name:"ガンコどり",type:"とり系"},{no:102,name:"モーザ",type:"とり系"},{no:103,name:"よなくにどり",type:"とり系"},{no:104,name:"キラーグース",type:"とり系"},{no:105,name:"ヘルコンドル",type:"とり系"},{no:106,name:"ホークブリザード",type:"とり系"},{no:107,name:"ひくいどり",type:"とり系"},{no:108,name:"サンダーバード",type:"とり系"},{no:109,name:"ロックちょう",type:"とり系"},{no:110,name:"ファンキーバード",type:"とり系"},{no:111,name:"いわとびあくま",type:"とり系"},{no:112,name:"ウイングアサシン",type:"とり系"},{no:113,name:"エミュー",type:"とり系"},{no:114,name:"シャンタク",type:"とり系"},{no:115,name:"にじくじゃく",type:"とり系"},{no:116,name:"キングアズライル",type:"とり系"},
+{no:117,name:"マッドプラント",type:"しょくぶつ系"},{no:118,name:"かりゅそう",type:"しょくぶつ系"},{no:119,name:"はなまどう",type:"しょくぶつ系"},{no:120,name:"ふゆうじゅ",type:"しょくぶつ系"},{no:121,name:"サボテンボール",type:"しょくぶつ系"},{no:122,name:"ガップリン",type:"しょくぶつ系"},{no:123,name:"マタンゴ",type:"しょくぶつ系"},{no:124,name:"コハクそう",type:"しょくぶつ系"},{no:125,name:"エビルポスト",type:"しょくぶつ系"},{no:126,name:"きりかぶおばけ",type:"しょくぶつ系"},{no:127,name:"オニオーン",type:"しょくぶつ系"},{no:128,name:"ダンスキャロット",type:"しょくぶつ系"},{no:129,name:"ヘルボックル",type:"しょくぶつ系"},{no:130,name:"じんめんじゅ",type:"しょくぶつ系"},{no:131,name:"マンドラゴラ",type:"しょくぶつ系"},{no:132,name:"ビーンファイター",type:"しょくぶつ系"},{no:133,name:"エビルシード",type:"しょくぶつ系"},{no:134,name:"おばけかれき",type:"しょくぶつ系"},{no:135,name:"デビルパイン",type:"しょくぶつ系"},{no:136,name:"ナスビナーラ",type:"しょくぶつ系"},{no:137,name:"プチヒーロー",type:"しょくぶつ系"},{no:138,name:"マンイーター",type:"しょくぶつ系"},{no:139,name:"ひとくいそう",type:"しょくぶつ系"},{no:140,name:"ローズバトラー",type:"しょくぶつ系"},{no:141,name:"エグドラシル",type:"しょくぶつ系"},{no:142,name:"ワルぼう",type:"しょくぶつ系"},{no:143,name:"わたぼう",type:"しょくぶつ系"},
+{no:144,name:"おおなめくじ",type:"むし系"},{no:145,name:"キャタピラー",type:"むし系"},{no:146,name:"せみもぐら",type:"むし系"},{no:147,name:"じんめんちょう",type:"むし系"},{no:148,name:"とうちゅうかそう",type:"むし系"},{no:149,name:"おおみみず",type:"むし系"},{no:150,name:"リップス",type:"むし系"},{no:151,name:"はさみくわがた",type:"むし系"},{no:152,name:"ピューロ",type:"むし系"},{no:153,name:"ぐんたいアリ",type:"むし系"},{no:154,name:"キリキリバッタ",type:"むし系"},{no:155,name:"テールイーター",type:"むし系"},{no:156,name:"よろいムカデ",type:"むし系"},{no:157,name:"メーダ",type:"むし系"},{no:158,name:"カマキリせんし",type:"むし系"},{no:159,name:"キラーシックル",type:"むし系"},{no:160,name:"ベルザブル",type:"むし系"},{no:161,name:"マルチアイ",type:"むし系"},{no:162,name:"デスファレーナ",type:"むし系"},{no:163,name:"ドロル",type:"むし系"},{no:164,name:"ぐんたいガニ",type:"むし系"},{no:165,name:"ヘルホーネット",type:"むし系"},{no:166,name:"ホーンビートル",type:"むし系"},{no:167,name:"さそりアーマー",type:"むし系"},{no:168,name:"ダンジョンえび",type:"むし系"},{no:169,name:"スカルスパイダー",type:"むし系"},
+{no:170,name:"ピクシー",type:"あくま系"},{no:171,name:"アークデーモン",type:"あくま系"},{no:172,name:"シルバーデビル",type:"あくま系"},{no:173,name:"ベビーサタン",type:"あくま系"},{no:174,name:"ダークアイ",type:"あくま系"},{no:175,name:"おおめだま",type:"あくま系"},{no:176,name:"スカルライダー",type:"あくま系"},{no:177,name:"へルビースト",type:"あくま系"},{no:178,name:"ひとつめピエロ",type:"あくま系"},{no:179,name:"グレムリン",type:"あくま系"},{no:180,name:"バブルデーモン",type:"あくま系"},{no:181,name:"メドーサボール",type:"あくま系"},{no:182,name:"ライオネック",type:"あくま系"},{no:183,name:"アンクルホーン",type:"あくま系"},{no:184,name:"オーク",type:"あくま系"},{no:185,name:"オーガー",type:"あくま系"},{no:186,name:"じごくのもんばん",type:"あくま系"},{no:187,name:"きりさきピエロ",type:"あくま系"},{no:188,name:"いどまじん",type:"あくま系"},{no:189,name:"ボストロール",type:"あくま系"},{no:190,name:"グレンデル",type:"あくま系"},{no:191,name:"アクバー",type:"あくま系"},{no:192,name:"あくまのきし",type:"あくま系"},{no:193,name:"ギガンテス",type:"あくま系"},{no:194,name:"ずしおうまる",type:"あくま系"},{no:195,name:"デビルアーマー",type:"あくま系"},{no:196,name:"ランプのまおう",type:"あくま系"},{no:197,name:"ジャミラス",type:"あくま系"},{no:198,name:"デュラン",type:"あくま系"},{no:199,name:"タイタニス",type:"あくま系"},
+{no:200,name:"ゴースト",type:"ゾンビ系"},{no:201,name:"スカルゴン",type:"ゾンビ系"},{no:202,name:"アニマルゾンビ",type:"ゾンビ系"},{no:203,name:"やたがらす",type:"ゾンビ系"},{no:204,name:"マミー",type:"ゾンビ系"},{no:205,name:"ダーククラブ",type:"ゾンビ系"},{no:206,name:"しりょうのきし",type:"ゾンビ系"},{no:207,name:"スカルサーペント",type:"ゾンビ系"},{no:208,name:"シャドー",type:"ゾンビ系"},{no:209,name:"くさったしたい",type:"ゾンビ系"},{no:210,name:"マッドロン",type:"ゾンビ系"},{no:211,name:"ナイトウイプス",type:"ゾンビ系"},{no:212,name:"エビルスピリッツ",type:"ゾンビ系"},{no:213,name:"ウインドマージ",type:"ゾンビ系"},{no:214,name:"きつねび",type:"ゾンビ系"},{no:215,name:"さかさゾンビ",type:"ゾンビ系"},{no:216,name:"ナイトリッチ",type:"ゾンビ系"},{no:217,name:"ポムポムボム",type:"ゾンビ系"},{no:218,name:"ゆうれいせんちょう",type:"ゾンビ系"},{no:219,name:"しにがみ",type:"ゾンビ系"},{no:220,name:"しにがみきぞく",type:"ゾンビ系"},{no:221,name:"ワイトキング",type:"ゾンビ系"},{no:222,name:"ボーンプリズナー",type:"ゾンビ系"},{no:223,name:"がいこつけんし",type:"ゾンビ系"},{no:224,name:"まおうのつかい",type:"ゾンビ系"},{no:225,name:"マネマネ",type:"ゾンビ系"},{no:226,name:"ラザマナス",type:"ゾンビ系"},
+{no:227,name:"おどるほうせき",type:"ぶっしつ系"},{no:228,name:"エビルワンド",type:"ぶっしつ系"},{no:229,name:"おばけキャンドル",type:"ぶっしつ系"},{no:230,name:"ネジまきどり",type:"ぶっしつ系"},{no:231,name:"トーテムキラー",type:"ぶっしつ系"},{no:232,name:"とげぼうず",type:"ぶっしつ系"},{no:233,name:"あくまのカガミ",type:"ぶっしつ系"},{no:234,name:"ブラシこぞう",type:"ぶっしつ系"},{no:235,name:"さまようよろい",type:"ぶっしつ系"},{no:236,name:"マドハンド",type:"ぶっしつ系"},{no:237,name:"ミステリドール",type:"ぶっしつ系"},{no:238,name:"メタルドラゴン",type:"ぶっしつ系"},{no:239,name:"バルザック",type:"ぶっしつ系"},{no:240,name:"ひとくいサーベル",type:"ぶっしつ系"},{no:241,name:"のろいのランプ",type:"ぶっしつ系"},{no:242,name:"キラーマシン",type:"ぶっしつ系"},{no:243,name:"キラーマシン２",type:"ぶっしつ系"},{no:244,name:"あくまのつぼ",type:"ぶっしつ系"},{no:245,name:"ギズモ",type:"ぶっしつ系"},{no:246,name:"ようがんまじん",type:"ぶっしつ系"},{no:247,name:"ひょうがまじん",type:"ぶっしつ系"},{no:248,name:"ミミック",type:"ぶっしつ系"},{no:249,name:"どろにんぎょう",type:"ぶっしつ系"},{no:250,name:"ゴーレム",type:"ぶっしつ系"},{no:251,name:"くものだいおう",type:"ぶっしつ系"},{no:252,name:"デスソーサー",type:"ぶっしつ系"},{no:253,name:"フィアーパペット",type:"ぶっしつ系"},{no:254,name:"プロトキラー",type:"ぶっしつ系"},{no:255,name:"うごくせきぞう",type:"ぶっしつ系"},{no:256,name:"ばくだんいわ",type:"ぶっしつ系"},{no:257,name:"ゴールデンゴーレム",type:"ぶっしつ系"},{no:258,name:"ダークマター",type:"ぶっしつ系"},
+{no:259,name:"プチイール",type:"みず系"},{no:260,name:"トドマン",type:"みず系"},{no:261,name:"マーマン",type:"みず系"},{no:262,name:"ようかいぎょ",type:"みず系"},{no:263,name:"レイギガース",type:"みず系"},{no:264,name:"エビルソピタル",type:"みず系"},{no:265,name:"おおうつぼ",type:"みず系"},{no:266,name:"たこつぼこぞう",type:"みず系"},{no:267,name:"アクアパラソル",type:"みず系"},{no:268,name:"アックスシャーク",type:"みず系"},{no:269,name:"イカずきん",type:"みず系"},{no:270,name:"イルカちょうちん",type:"みず系"},{no:271,name:"エビルアングラー",type:"みず系"},{no:272,name:"オクトリーチ",type:"みず系"},{no:273,name:"おばけヒトデ",type:"みず系"},{no:274,name:"ガマニアン",type:"みず系"},{no:275,name:"キラーウェーブ",type:"みず系"},{no:276,name:"クラブマン",type:"みず系"},{no:277,name:"シーホース",type:"みず系"},{no:278,name:"しんかいりゅう",type:"みず系"},{no:279,name:"だいおうイカ",type:"みず系"},{no:280,name:"ダゴン",type:"みず系"},{no:281,name:"たまてがい",type:"みず系"},{no:282,name:"ディゴング",type:"みず系"},{no:283,name:"とつげきうお",type:"みず系"},{no:284,name:"フィッシュライダー",type:"みず系"},{no:285,name:"ヘルパイレーツ",type:"みず系"},{no:286,name:"ホエールマージ",type:"みず系"},{no:287,name:"マータイガー",type:"みず系"},{no:288,name:"マッドロブスター",type:"みず系"},{no:289,name:"グラコス",type:"みず系"},{no:290,name:"ポセイドン",type:"みず系"},
+{no:291,name:"りゅうおう１",type:"？？？？系"},{no:292,name:"りゅうおう２",type:"？？？？系"},{no:293,name:"しんりゅうおう",type:"？？？？系"},{no:294,name:"ハーゴン",type:"？？？？系"},{no:295,name:"シドー",type:"？？？？系"},{no:296,name:"ジェノシドー",type:"？？？？系"},{no:297,name:"バラモス",type:"？？？？系"},{no:298,name:"ゾーマ",type:"？？？？系"},{no:299,name:"アスラゾーマ",type:"？？？？系"},{no:300,name:"デスピサロ",type:"？？？？系"},{no:301,name:"サイコピサロ",type:"？？？？系"},{no:302,name:"エスターク",type:"？？？？系"},{no:303,name:"ミルドラース１",type:"？？？？系"},{no:304,name:"ミルドラース２",type:"？？？？系"},{no:305,name:"ムドー",type:"？？？？系"},{no:306,name:"デスタムーア１",type:"？？？？系"},{no:307,name:"デスタムーア２",type:"？？？？系"},{no:308,name:"デスタムーア３",type:"？？？？系"},{no:309,name:"ダークドレアム",type:"？？？？系"},{no:310,name:"オルゴ・デミーラ１",type:"？？？？系"},{no:311,name:"オルゴ・デミーラ２",type:"？？？？系"},{no:312,name:"ドーク",type:"？？？？系"}
+];
+
+const initialCollected = new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,21,22,23,24,27,28,29,30,31,32,33,34,35,36,37,38,39,41,42,43,44,45,46,49,51,52,53,54,55,56,58,59,60,61,62,63,64,66,67,68,70,71,72,73,74,75,76,79,80,81,82,84,85,90,91,92,93,94,95,96,97,98,99,100,101,104,105,106,107,108,109,110,111,112,113,114,117,118,119,120,121,123,124,125,126,127,128,129,130,136,137,144,145,146,147,148,149,150,151,152,153,154,155,157,159,160,162,163,164,165,166,170,171,172,173,174,175,177,178,181,184,185,186,187,189,190,191,193,200,201,202,203,205,206,208,209,210,211,212,213,215,216,219,220,221,223,224,227,230,231,232,233,234,235,238,239,241,242,243,245,246,247,248,249,251,252,255,257,259,260,261,262,263,264,265,266,269,272,275,279,282,284,286,287,289,291,292,293,312]);
+
+const types = [...new Set(monsterData.map(m => m.type))];
+let filterType = 'all', filterStatus = 'all', viewMode = 'grid';
+let status = {};
+
+function encodeStatus(st) {
+  const bits = new Uint8Array(Math.ceil(312 / 8));
+  monsterData.forEach(m => {
+    if (st[m.no]) { const i = m.no-1; bits[Math.floor(i/8)] |= (1 << (i%8)); }
+  });
+  let bin = '';
+  bits.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+
+function decodeStatus(str) {
+  try {
+    const b64 = str.replace(/-/g,'+').replace(/_/g,'/');
+    const bin = atob(b64);
+    const bits = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bits[i] = bin.charCodeAt(i);
+    const st = {};
+    monsterData.forEach(m => { const i = m.no-1; st[m.no] = !!(bits[Math.floor(i/8)] & (1 << (i%8))); });
+    return st;
+  } catch(e) { return null; }
+}
+
+function loadStatus() {
+  const hash = location.hash.replace('#','');
+  if (hash) {
+    const decoded = decodeStatus(hash);
+    if (decoded) {
+      status = decoded;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(status)); } catch(e) {}
+      history.replaceState(null,'',location.pathname);
+      return;
+    }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved) { status = saved; return; }
+  } catch(e) {}
+  monsterData.forEach(m => { status[m.no] = initialCollected.has(m.no); });
+}
+
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(status)); } catch(e) {}
+  updateShareUrl();
+}
+
+function updateShareUrl() {
+  const encoded = encodeStatus(status);
+  const base = location.href.split('#')[0].split('?')[0];
+  const url = base + '#' + encoded;
+  const el = document.getElementById('share-url');
+  if (el) el.textContent = url;
+  return url;
+}
+
+function copyUrl() {
+  const url = updateShareUrl();
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'コピーしました！';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'URLをコピー'; btn.classList.remove('copied'); }, 2000);
+  }).catch(() => {
+    const el = document.getElementById('share-url');
+    el.select && el.select();
+  });
+}
+
+function toggle(no) { status[no] = !status[no]; save(); renderAll(); }
+function setView(v) {
+  viewMode = v;
+  document.getElementById('vt-grid').classList.toggle('active', v==='grid');
+  document.getElementById('vt-list').classList.toggle('active', v==='list');
+  renderAll();
+}
+
+function renderAll() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const total = monsterData.length;
+  const col = monsterData.filter(m => status[m.no]).length;
+  const pct = Math.round(col / total * 100);
+
+  document.getElementById('prog-bar').style.width = pct + '%';
+  document.getElementById('subtitle-txt').textContent = col + ' / ' + total + ' 匹 (' + pct + '%)';
+
+  const sb = document.getElementById('stats-bar');
+  sb.innerHTML = '';
+  [{val:total,lbl:'全モンスター'},{val:col,lbl:'仲間にした'},{val:total-col,lbl:'まだいない'}].forEach(s => {
+    const d = document.createElement('div'); d.className = 'stat-card';
+    d.innerHTML = '<div class="val">'+s.val+'</div><div class="lbl">'+s.lbl+'</div>';
+    sb.appendChild(d);
+  });
+
+  document.getElementById('congrats-area').innerHTML = col === total
+    ? '<div class="congrats"><div class="big">★</div><p>312匹コンプリートおめでとう！</p></div>' : '';
+
+  updateShareUrl();
+
+  const fb = document.getElementById('filter-btns');
+  if (!fb.dataset.built) {
+    fb.dataset.built = '1';
+    [['all','すべて'],['uncollected','未入手'],['collected','入手済み']].forEach(([v,l]) => {
+      const b = document.createElement('button');
+      b.className = 'fbtn' + (filterStatus===v?' active':''); b.textContent = l; b.dataset.val = v;
+      b.onclick = () => { filterStatus = v; document.querySelectorAll('.fbtn[data-val]').forEach(x => x.classList.toggle('active', x.dataset.val===v)); renderAll(); };
+      fb.appendChild(b);
+    });
+    const sep = document.createElement('span');
+    sep.style.cssText = 'width:1px;background:#ddd;margin:0 4px;align-self:stretch;display:inline-block;';
+    fb.appendChild(sep);
+    types.forEach(t => {
+      const b = document.createElement('button');
+      b.className = 'fbtn' + (filterType===t?' active':''); b.textContent = t.replace('系',''); b.dataset.type = t;
+      b.style.borderLeftColor = TYPE_COLORS[t];
+      b.onclick = () => { filterType = filterType===t?'all':t; document.querySelectorAll('.fbtn[data-type]').forEach(x => x.classList.toggle('active', x.dataset.type===filterType)); renderAll(); };
+      fb.appendChild(b);
+    });
+  }
+
+  const area = document.getElementById('monster-area');
+  area.innerHTML = '';
+  const filtered = monsterData.filter(m => {
+    if (filterType !== 'all' && m.type !== filterType) return false;
+    if (filterStatus === 'collected' && !status[m.no]) return false;
+    if (filterStatus === 'uncollected' && status[m.no]) return false;
+    if (q && !m.name.toLowerCase().includes(q) && !String(m.no).includes(q)) return false;
+    return true;
+  });
+
+  if (!filtered.length) { area.innerHTML = '<div class="empty">該当するモンスターが見つかりません</div>'; return; }
+
+  const groupTypes = filterType === 'all' ? types : [filterType];
+  groupTypes.forEach(type => {
+    const group = filtered.filter(m => m.type === type);
+    if (!group.length) return;
+    const tot = monsterData.filter(m => m.type===type).length;
+    const c = monsterData.filter(m => m.type===type && status[m.no]).length;
+    const sec = document.createElement('div'); sec.className = 'type-section';
+    sec.innerHTML = '<div class="type-header"><span class="type-dot" style="background:'+TYPE_COLORS[type]+'"></span><span>'+type+'</span><span class="type-prog">'+c+'/'+tot+'</span></div>';
+    const grid = document.createElement('div');
+    grid.className = 'grid' + (viewMode==='list' ? ' list-view' : '');
+    group.forEach(m => {
+      const card = document.createElement('div');
+      card.className = 'mcard' + (status[m.no] ? ' collected' : '');
+      card.onclick = () => toggle(m.no);
+      card.innerHTML = '<span class="left-bar" style="background:'+TYPE_COLORS[m.type]+(status[m.no]?'':'40')+'"></span>'
+        + '<span class="num">'+String(m.no).padStart(3,'0')+'</span>'
+        + '<span class="name">'+m.name+'</span>'
+        + '<span class="check">'+(status[m.no]?'✓':'')+'</span>';
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    area.appendChild(sec);
+  });
+}
+
+loadStatus();
+renderAll();
+</script>
+</body>
+</html>
